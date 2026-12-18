@@ -149,7 +149,7 @@
 <div id="title">Mini 4WD · 5-Gear Chassis</div>
 <div id="step"></div>
 <div id="speedo"></div>
-<div id="arOv"><div id="arHint"></div><div id="arBar"><button id="arM">➖</button><button id="arP">➕</button><button id="ar11">1:1</button><button id="arL">⟲</button><button id="arR">⟳</button><button id="arRe">📍 Move</button><button id="arUp">⬆ floor</button><button id="arDn">⬇ floor</button><button id="arHand">⬇ Place car</button><button id="arRun">🏁 Run motor</button><button id="arBat">⚔ Battle</button><button id="arX">✖ Exit AR</button></div></div>
+<div id="arOv"><div id="arHint"></div><div id="arBar"><button id="arM">➖</button><button id="arP">➕</button><button id="ar11">1:1</button><button id="arL">⟲</button><button id="arR">⟳</button><button id="arRe">📍 Move</button><button id="arUp">⬆ floor</button><button id="arDn">⬇ floor</button><button id="arRun">🏁 Run motor</button><button id="arBat">⚔ Battle</button><button id="arX">✖ Exit AR</button></div></div>
 <button id="pinTog" class="hid">⚙ gear · laps</button>
 <div id="pinbar" class="pb"><div class="row ptrow"><span>⚙ gear ratio · pinion teeth</span><b id="ptv">17T</b><input id="pt" type="range" min="6" max="24" step="1" value="17"></div>
   <div class="row lapsrow"><span>🏁 laps (practice &amp; battle)</span><span class="lapbtns"><button data-laps="3">3</button><button data-laps="6">6</button><button data-laps="8">8</button><button data-laps="16" class="on">16</button></span></div>
@@ -1817,21 +1817,6 @@ function fixMp4(u8){
   function shadowK(k){ for(const r of [RIG1,RIG2]){ const sc=r.light.shadow.camera; sc.left=-SH_R*k; sc.right=SH_R*k; sc.top=SH_R*k; sc.bottom=-SH_R*k; sc.near=10*k; sc.far=1600*k; sc.updateProjectionMatrix(); r.light.shadow.normalBias=.4*k; } }
   const one=()=>Math.abs(ARX.s-.001)<2e-6?' (1:1 real size)':'';
 
-  /* Hawak sa kamay: pagkalapag ng track, lumilipad ang kotse sa kamay (kaliwang-ibaba ng screen). "Place car" = ibababa sa start line. */
-  const HAND={held:true,k:0,t:0,reset:false}, hq=new THREE.Quaternion(), hp=new THREE.Vector3(), hs=new THREE.Vector3(), hM=new THREE.Matrix4(), hI=new THREE.Matrix4(), hB=new THREE.Matrix4().makeBasis(new THREE.Vector3(0,0,1),new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0)), hRX=new THREE.Matrix4().makeRotationX(.5), hRY=new THREE.Matrix4().makeRotationY(-.4), hT=new THREE.Matrix4().makeTranslation(-.09,-.13,-.36), sq=new THREE.Quaternion(), sp=new THREE.Vector3();
-  function handUpdate(camM,placed){
-    const now=performance.now(), dt=Math.min(.1,(now-(HAND.t||now))/1000); HAND.t=now;
-    if(!placed||!race||running||(window.__rpl&&window.__rpl.on)){ if(running) HAND.held=false; HAND.k=0; $('arHand').textContent=HAND.held?'⬇ Place car':'✋ Pick up car'; return; }
-    const g=HAND.held?1:0; HAND.k+=(g-HAND.k)*(1-Math.exp(-dt/.12)); if(Math.abs(g-HAND.k)<.004) HAND.k=g;
-    $('arHand').textContent=HAND.held?'⬇ Place car':'✋ Pick up car';
-    if(HAND.held) $('arHint').textContent='The car is in your hand · tap ⬇ Place car to put it on the track at the start line';
-    if(HAND.k<=0) return;
-    hM.copy(camM).multiply(hT).multiply(hRY).multiply(hRX).multiply(hB).multiply(new THREE.Matrix4().makeScale(ARX.s,ARX.s,ARX.s));
-    hI.copy(scene.matrix).invert().multiply(hM); hI.decompose(hp,hq,hs);
-    const k=HAND.k*HAND.k*(3-2*HAND.k); sp.copy(carGroup.position); sq.copy(carGroup.quaternion);
-    carGroup.position.lerpVectors(sp,hp,k); carGroup.quaternion.copy(sq).slerp(hq,k); carGroup.updateMatrix(); updShadow(); }
-  function handDrop(){ HAND.held=false; if(HAND.reset){ HAND.reset=false; setRace(true); } }
-  function handPick(){ if(running) return; HAND.held=true; HAND.reset=true; }
   const arGnd=v=>track.children.forEach(c=>{ if(c.name==='arGround') c.visible=v; });   /* madilim na lupa + grid ng track: itago sa AR para kita ang camera */
   function arApply(){ arGnd(false); const M=mat().makeTranslation(ARX.pos.x,ARX.pos.y,ARX.pos.z).multiply(mat().makeRotationY(ARX.yaw)).multiply(mat().makeRotationX(-Math.PI/2)).multiply(mat().makeScale(ARX.s,ARX.s,ARX.s)).multiply(mat().makeTranslation(-OV.cx,-OV.cy,0));
     scene.matrix.copy(M); scene.matrixWorldNeedsUpdate=true; shadowK(ARX.s); }
@@ -1842,7 +1827,7 @@ function fixMp4(u8){
     scene.visible=ARX.seen; grid.visible=false; if(ARX.seen) arApply();
     $('arRun').textContent=$('run').textContent; $('arBat').textContent=$('battle').textContent;
     $('arRe').textContent=ARX.placed?'📍 Move':'📍 Place here';
-    H.textContent=!ARX.seen?'Move the phone slowly to find the floor…':ARX.noHit&&!ARX.placed?'No floor detection on this device: track is placed in front of you. Tap to lock it, then adjust with the buttons':!ARX.placed?'Tap the screen to place the track here':'Track ≈ '+(ARX.ext*ARX.s).toFixed(1)+' m wide'+one()+''; { let cm=new THREE.Matrix4(); if(xf&&rs){ const vp=xf.getViewerPose(rs); if(vp) cm.fromArray(vp.transform.matrix); } handUpdate(cm,ARX.placed&&ARX.seen); } };
+    H.textContent=!ARX.seen?'Move the phone slowly to find the floor…':ARX.noHit&&!ARX.placed?'No floor detection on this device: track is placed in front of you. Tap to lock it, then adjust with the buttons':!ARX.placed?'Tap the screen to place the track here':'Track ≈ '+(ARX.ext*ARX.s).toFixed(1)+' m wide'+one()+''; };
   async function arStart(){ if(ARX.on) return;
     if(!navigator.xr||!(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false))){ alert('AR needs Chrome on an ARCore Android phone, and the page must be opened over HTTPS (not from a file or Telegram). Host the HTML (e.g. GitHub Pages) and open that link.'); return; }
     try{
@@ -1883,7 +1868,7 @@ function fixMp4(u8){
     if(CAM.init&&!CAM.placed){ const f=new THREE.Vector3(0,0,-1).applyQuaternion(camQ); f.y=0; if(f.lengthSq()<1e-4) f.set(0,0,-1); f.normalize(); ARX.pos.set(f.x*2,-CAM.h,f.z*2); CAM.placed=true; }
     ARX.pos.y=-CAM.h; scene.visible=CAM.placed; grid.visible=false; if(CAM.placed) arApply();
     $('arRun').textContent=$('run').textContent; $('arBat').textContent=$('battle').textContent; $('arRe').textContent='📍 Place here';
-    H.textContent=!CAM.has?'No motion data yet. Move the phone; if nothing happens, allow Motion sensors: Chrome ⋮ → Settings → Site settings → Motion sensors → Allowed (also tap ⓘ in the address bar)':'Aim at the floor, tap 📍 to place the track · ≈ '+(ARX.ext*ARX.s).toFixed(1)+' m wide'+one()+' · floor '+CAM.h.toFixed(1)+' m below'+(Date.now()-(+H.dataset.saved||0)<2500?'  ✔ saved':''); handUpdate(new THREE.Matrix4().makeRotationFromQuaternion(camQ),CAM.placed); };
+    H.textContent=!CAM.has?'No motion data yet. Move the phone; if nothing happens, allow Motion sensors: Chrome ⋮ → Settings → Site settings → Motion sensors → Allowed (also tap ⓘ in the address bar)':'Aim at the floor, tap 📍 to place the track · ≈ '+(ARX.ext*ARX.s).toFixed(1)+' m wide'+one()+' · floor '+CAM.h.toFixed(1)+' m below'+(Date.now()-(+H.dataset.saved||0)<2500?'  ✔ saved':''); };
   async function arCamStart(){ if(CAM.on||ARX.on) return;
     try{
       if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){ try{ await DeviceOrientationEvent.requestPermission(); }catch(e){} }   /* huwag tumigil kung 'denied': subukan pa rin, baka gumana ang sensor */
@@ -1907,13 +1892,12 @@ function fixMp4(u8){
     scene.matrixAutoUpdate=true; scene.matrix.identity(); scene.matrixWorldNeedsUpdate=true; scene.visible=true; scene.background=ARX.bg; shadowK(1); arGnd(true);
     camera.fov=CAM.fov; camera.updateProjectionMatrix(); resize(); }
   ov.addEventListener('beforexrselect',e=>{ if(e.target!==ov) e.preventDefault(); });
-  $('bAR').onclick=()=>{ HAND.held=true; HAND.k=0; HAND.reset=false; arCamStart(); }; $('bARx').onclick=()=>{ HAND.held=true; HAND.k=0; HAND.reset=false; arStart(); }; $('arX').onclick=()=>{ if(CAM.on){ camEnd(); return; } try{ ARX.sess&&ARX.sess.end(); }catch(e){} arEnd(); };
+  $('bAR').onclick=arCamStart; $('bARx').onclick=arStart; $('arX').onclick=()=>{ if(CAM.on){ camEnd(); return; } try{ ARX.sess&&ARX.sess.end(); }catch(e){} arEnd(); };
   $('arUp').onclick=()=>{ if(CAM.on){ CAM.h=Math.max(.3,CAM.h-.1); arSave(); } else ARX.pos.y+=.05; }; $('arDn').onclick=()=>{ if(CAM.on){ CAM.h+=.1; arSave(); } else ARX.pos.y-=.05; };
   $('ar11').onclick=()=>{ ARX.s=.001; arSave(); }; $('arP').onclick=()=>{ ARX.s*=1.25; arSave(); }; $('arM').onclick=()=>{ ARX.s/=1.25; arSave(); };
   $('arL').onclick=()=>{ ARX.yaw+=Math.PI/12; arSave(); }; $('arR').onclick=()=>{ ARX.yaw-=Math.PI/12; arSave(); };
   $('arRe').onclick=()=>{ if(CAM.on){ CAM.placed=false; return; } ARX.placed=!ARX.placed&&ARX.seen; };
-  $('arHand').onclick=()=>{ if(HAND.held) handDrop(); else handPick(); };
-  $('arRun').onclick=()=>{ if(HAND.held){ HAND.k=0; handDrop(); } $('run').click(); }; $('arBat').onclick=()=>{ if(HAND.held){ HAND.k=0; handDrop(); } $('battle').click(); };
+  $('arRun').onclick=()=>$('run').click(); $('arBat').onclick=()=>$('battle').click();
 }
 requestAnimationFrame(frame);
 </script>
