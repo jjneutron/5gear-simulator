@@ -159,7 +159,7 @@
   #xgHud{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;pointer-events:none;text-align:center}
   #xgHud .xgRow{display:inline-flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;pointer-events:auto;background:rgba(8,16,26,.7);border:1px solid #243a50;border-radius:10px;padding:5px 8px;font:600 12px system-ui,sans-serif;color:#cfe3f6}
   #xgHud button{padding:6px 9px;font-size:14px;min-width:34px}
-  #xgMap,#xgAR{display:none!important}      /* AR+ lang (ARCore): ang gyro-AR ay gumagalaw ang track */
+  #xgMap{display:none!important}
   #xgHud #xgSet{display:none;margin-bottom:6px;max-width:min(560px,96vw);max-height:52vh;overflow-y:auto;text-align:left} #xgHud #xgSet.open{display:inline-flex}
   #xgTune{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;width:100%;pointer-events:auto}
   #xgTune label{display:block;font:600 11px system-ui,sans-serif;color:#9fb4c8;line-height:1.1}
@@ -210,7 +210,7 @@
 <div id="tabs"><button class="active" data-car="1">5 Gear</button><button data-car="2">2WD Carbon</button><button id="tabXG">🎮 Extra Grip</button><button id="tabTrk">🛣 Track<span class="lg"> builder</span></button><button id="tabRw" class="hideui">🧲 Rewind</button></div>
 <div id="xgInfo"></div><div id="xgMsg"></div>
 <div id="xgPad"><div id="xgL" class="xgPed">◀</div><div id="xgR" class="xgPed">▶</div><div id="xgBrk" class="xgPed">BRK<br>REV<b>▼</b></div><div id="xgGas" class="xgPed">GAS<b>▲</b></div></div>
-<div id="xgHud"><div id="xgSet" class="xgRow"><span id="xgPadInfo"></span><span id="xgMotBox">motor <select id="xgMot"></select></span><span id="xgCapBox">top speed <input id="xgCap" type="range" min="5" max="40" step="1" value="15"> <b id="xgCapV">15 km/h</b></span><div id="xgTune"></div><button id="xgTuneReset">↺ stock tuning</button></div><div id="xgBtns" class="xgRow"><span id="xgVer" style="font-size:10px;opacity:.7">v1.1</span><button id="xgAR" title="AR on your floor, real size">📱 AR</button><button id="xgARx" title="AR+ (ARCore): ang track ay nakalock sa sahig, hindi gumagalaw">📱 AR+</button><button id="xgZm" title="zoom out">🔍−</button><button id="xgZp" title="zoom in">🔍+</button><button id="xgCam" title="camera view (C)">📷</button><button id="xgMap" title="whole track / follow car (M)">🗺</button><button id="xgReset" title="reset (R)">↺</button><button id="xgGear" title="motor · top speed">⚙</button></div></div>
+<div id="xgHud"><div id="xgSet" class="xgRow"><span id="xgPadInfo"></span><span id="xgMotBox">motor <select id="xgMot"></select></span><span id="xgCapBox">top speed <input id="xgCap" type="range" min="5" max="40" step="1" value="15"> <b id="xgCapV">15 km/h</b></span><div id="xgTune"></div><button id="xgTuneReset">↺ stock tuning</button></div><div id="xgBtns" class="xgRow"><span id="xgVer" style="font-size:10px;opacity:.7">v1.3</span><button id="xgAR" title="gyro AR (walang ARCore): gumagana kahit hindi sinusuportahan ang AR+">📱 AR</button><button id="xgARx" title="AR+ (ARCore): ang track ay nakalock sa sahig, hindi gumagalaw">📱 AR+</button><button id="xgZm" title="zoom out">🔍−</button><button id="xgZp" title="zoom in">🔍+</button><button id="xgCam" title="camera view (C)">📷</button><button id="xgMap" title="whole track / follow car (M)">🗺</button><button id="xgReset" title="reset (R)">↺</button><button id="xgGear" title="motor · top speed">⚙</button></div></div>
 <div id="hint">drag = rotate · scroll = zoom</div>
 <div id="topbar"></div>
 <div id="ui">
@@ -1474,7 +1474,7 @@ function frame(now){
   if(!(window.__rpl&&window.__rpl.on)) wheelAng += race ? dt*timeScale*(HOLD?rpmFrac*motorRPM*(CARPHYS[CAR]||CARPHYS[1]).rpm*Math.PI/30*RATIO()*(TIRE_D/2000):carVms)/(TIRE_D/2000) : dt*runSpeed*rpmFrac*RATIO();   // sa track: ikot ng gulong = bilis ng kotse ÷ radius (walang slip)
   rollAng += dt*rpmFrac*Math.min(runSpeed*RATIO()*12/(ROLLER_D/2),9);   // hindi lalampas sa ~1.5 ikot/seg para kita ang butas
   const kmh=vMS()*3.6;
-  speedo.textContent = (rpmFrac>.01||motorLevel>.01) ? ('⚡ '+motorName+' · '+kmh.toFixed(1)+' km/h · '+Math.round(rpmNow()).toLocaleString('en-US')+' RPM · gear '+(1/RATIO()).toFixed(2)+':1'+(race?(' · lap '+(lapT).toFixed(2)+' s'+(lastLap?(' · last '+lastLap.toFixed(2)+' · best '+bestLap.toFixed(2)):'')):'')) : '';
+  speedo.textContent = (rpmFrac>.01||motorLevel>.01) ? ('⚡ '+motorName+' · '+kmh.toFixed(1)+' km/h · '+Math.round(rpmNow()).toLocaleString('en-US')+' RPM · gear '+(1/RATIO()).toFixed(2)+':1'+(race&&!(window.__xg&&window.__xg.on)?(' · lap '+(lapT).toFixed(2)+' s'+(lastLap?(' · last '+lastLap.toFixed(2)+' · best '+bestLap.toFixed(2)):'')):'')) : '';
   { const lb=document.getElementById('lapbox'); const show=race&&!BATTLE; if(lb){ lb.style.display=show?'block':'none'; if(show){ if(LAPS.length>lapCount) LAPS.length=lapCount;
       const f=x=>x.toFixed(2)+' s', rest=LAPS.slice(), tot=rest.reduce((a,b)=>a+b,0), best=rest.length?Math.min(...rest):0;
       lb.textContent='⏱ PRACTICE · lap '+Math.min(lapCount+1,WIN_LAPS)+'/'+WIN_LAPS+(window.__co&&window.__co.P?'  💥 COURSE OUT':PDONE?'  ✔ done':'')+'\nlast  '+(LAPS.length?f(LAPS[LAPS.length-1]):'—')+'\nbest  '+(rest.length?f(best):'—')+'\ntotal '+(rest.length?f(tot)+'  ('+rest.length+' laps)':'—'); } } }
@@ -2058,7 +2058,7 @@ function fixMp4(u8){
   function hudUpd(){ const ar=document.body.classList.contains('ar'), rb=$('xgReady'), m=$('xgMsg');
     rb.style.display=(XG.on&&ar)?'':'none'; rb.textContent=XG.ready?'🔒 Re-place track':'✅ Track placed · drive';
     m.textContent=!XG.on?'':!XG.ready?'Step 1: put the Mini-Z track (200% = 12 m × 8 m) on your floor — aim at the floor, move/turn it with the buttons, then tap ✅ Track placed.':
-      ar?'':(XG.gpName?'🎮 controller connected · ':'')+'◀ ▶ steer · GAS · BRK/REV · keys (same as Micro Grip): ↑ gas · ↓ reverse · ←→ steer · Space brake · R reset · Esc exit · gamepad: stick + RT / LT. Tap 📱 AR+ to lock the track on your floor.';
+      ar?'':(XG.gpName?'🎮 controller connected · ':'')+'◀ ▶ steer · GAS · BRK/REV · keys (same as Micro Grip): ↑ gas · ↓ reverse · ←→ steer · Space brake · R reset · Esc exit · gamepad: stick + RT / LT. Tap 📱 AR+ (ARCore) or 📱 AR (gyro) to put the track on your floor.';
     $('xgPadInfo').textContent=XG.gpName?'🎮 '+XG.gpName.replace(/\(.*$/,'').slice(0,28):'🎮 press a button on your controller'; }
 
   /* ---- physics, isang frame ---- */
@@ -2093,11 +2093,7 @@ function fixMp4(u8){
       if(Math.abs(q.lat)>LIM){ const sg=q.lat>0?1:-1, over=Math.abs(q.lat)-LIM, Lx=-Math.sin(q.th), Ly=Math.cos(q.th);
         XG.x-=sg*over*Lx; XG.y-=sg*over*Ly; const psi=wrap(XG.th-q.th), into=sg*Math.sin(psi);
         if(into>0&&v>0){ XG.th-=psi*Math.min(1,.35+h*10)*.5; v-=v*into*.45; if(v>1) XG.hit=1; } v*=Math.exp(-h*1.5); }
-      XG.v=v; const s=q.s, T=XG.TOT;                                                        // lap counting (kailangan ang buong ikot)
-      if(s>.5*T&&s<.9*T) XG.half=true;
-      if(XG.sPrev>.75*T&&s<.25*T){ if(XG.half&&XG.started){ XG.laps++; lastLap=lapT; bestLap=bestLap?Math.min(bestLap,lapT):lapT; LAPS.push(lapT); } lapT=0; XG.half=false; lapCount=XG.laps; }
-      else if(XG.sPrev<.25*T&&s>.75*T){ XG.half=false; }
-      XG.sPrev=s; XG.s=s; if(XG.started) lapT+=h; else if(gs>.05&&XG.ready) XG.started=true;
+      XG.v=v; XG.s=q.s;      // walang lap / oras sa Extra Grip
     }
     const was=running; running=XG.gas>.05&&XG.ready; if(running!==was){ updRun(); $('run').textContent=running?'⏹ Stop motor':'🏁 Run motor'; }
     { const tg=XG.ready?Math.max(XG.gas,Math.min(.4,Math.abs(XG.v)/Math.max(.5,vcap)*.4)):0; XG.snd+=(tg-XG.snd)*(1-Math.exp(-dt/(tg>XG.snd?.22:.7))); }
@@ -2107,9 +2103,9 @@ function fixMp4(u8){
     const SC=XG.sc, wx=XG.x*SC, wy=XG.y*SC; carGroup.position.set(wx,wy,0);
     if(SHADOW_ON){ RIG1.light.target.position.set(wx,wy,0); RIG1.light.position.set(wx+260*SC,wy-160*SC,720*SC); RIG1.catcher.position.set(wx,wy,.3); RIG1.catcher.scale.setScalar(SC); }
     FIXCAM=false; if(XG.map||!XG.follow){ camF=0; target.set(CX*SC,CY*SC,0); } else { camF=XG.follow===2?1:0; heading=angLerp(heading,XG.th,1-Math.exp(-dt*5)); target.set(wx,wy,18*SC); }
-    XG.info=(Math.abs(XG.v)*3.6).toFixed(0)+' km/h  ·  lap '+(XG.laps+1)+(lastLap?'  ·  last '+lastLap.toFixed(2)+'  ·  best '+bestLap.toFixed(2):'')+'  ·  '+(XG.started?lapT.toFixed(2)+' s':'—');
+    XG.info=(Math.abs(XG.v)*3.6).toFixed(0)+' km/h';
   }
-  const XG_BUILD='v1.1';      // palitan ito sa bawat update para makita sa GitHub kung nag-update
+  const XG_BUILD='v1.3';      // palitan ito sa bawat update para makita sa GitHub kung nag-update
   function step(dt){ try{ stepInner(dt); XG.err=''; }catch(e){ XG.err=(e&&e.message)||String(e); console.error(e); }
     const I=$('xgInfo'); if(I){ const ar=document.body.classList.contains('ar'); I.textContent=(XG.info||'')+' · '+XG_BUILD+(XG.err?' · ERR: '+XG.err:'')+(ar?' · AR seen='+ARX.seen+' hit='+!!ARX.src+' placed='+ARX.placed+' tracking='+!ARX.noPose:''); } }
   XG.step=step; setInterval(()=>{ if(XG.on) hudUpd(); },400);
