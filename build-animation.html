@@ -140,7 +140,7 @@
   #arOv button,#arOv a{pointer-events:auto}
   #arBar{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 8px}
   #arBar button{padding:10px 14px;font-size:15px;background:rgba(8,16,26,.85)}
-  body.ar #topbar,body.ar #tabs,body.ar #pinbar,body.ar #panel,body.ar #panelL,body.ar #panelT,body.ar #panelR{display:none!important}
+  body.ar #ui,body.ar #hint,body.ar #title,body.ar #step,body.ar #pinTog,body.ar #topbar,body.ar #tabs,body.ar #pinbar,body.ar #panel,body.ar #panelL,body.ar #panelT,body.ar #panelR{display:none!important}
   #arVid{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;background:#000}
   #arHint{position:absolute;top:calc(14px + env(safe-area-inset-top));left:12px;right:12px;text-align:center;font:700 15px system-ui,sans-serif;color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000;pointer-events:none}
 </style>
@@ -940,8 +940,8 @@ function buildTrack(tok){
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; ST.forEach(q=>{x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y);});
   const cx=(x0+x1)/2, cy=(y0+y1)/2, size=Math.max(x1-x0,y1-y0)+1600;
   OV={cx,cy,dist:Math.max(2600,size*1.35)};
-  const gnd=new THREE.Mesh(new THREE.PlaneGeometry(size*4,size*4),new THREE.MeshBasicMaterial({color:0x0b141d})); gnd.position.set(cx,cy,-8.5); track.add(gnd);
-  const gr=new THREE.GridHelper(Math.ceil(size*2/100)*100,Math.ceil(size*2/100)*100/100,0x1f3a52,0x132434); gr.rotation.x=Math.PI/2; gr.position.set(cx,cy,-8); track.add(gr);
+  const gnd=new THREE.Mesh(new THREE.PlaneGeometry(size*4,size*4),new THREE.MeshBasicMaterial({color:0x0b141d})); gnd.position.set(cx,cy,-8.5); gnd.name='arGround'; track.add(gnd);
+  const gr=new THREE.GridHelper(Math.ceil(size*2/100)*100,Math.ceil(size*2/100)*100/100,0x1f3a52,0x132434); gr.rotation.x=Math.PI/2; gr.position.set(cx,cy,-8); gr.name='arGround'; track.add(gr);
   trackS=0; lapT=0; lapCount=0; carVms=0; if(race&&!EDITING){ if(FIXCAM) startView(); else { target.set(cx,cy,0); dist=OV.dist; } }      // habang nag-e-edit ng track, hindi gagalawin ang camera
   const curves=tok.filter(t=>t!=='S').length;
   const lap=lane=>TOTAL-LANE_D[lane]*NET;
@@ -1815,7 +1815,8 @@ function fixMp4(u8){
   const MOVE=['speedo','rank','lapbox','result','cd','rplbtn','vidbtn','vidlink'];
   const mat=()=>new THREE.Matrix4();
   function shadowK(k){ for(const r of [RIG1,RIG2]){ const sc=r.light.shadow.camera; sc.left=-SH_R*k; sc.right=SH_R*k; sc.top=SH_R*k; sc.bottom=-SH_R*k; sc.near=10*k; sc.far=1600*k; sc.updateProjectionMatrix(); r.light.shadow.normalBias=.4*k; } }
-  function arApply(){ const M=mat().makeTranslation(ARX.pos.x,ARX.pos.y,ARX.pos.z).multiply(mat().makeRotationY(ARX.yaw)).multiply(mat().makeRotationX(-Math.PI/2)).multiply(mat().makeScale(ARX.s,ARX.s,ARX.s)).multiply(mat().makeTranslation(-OV.cx,-OV.cy,0));
+  const arGnd=v=>track.children.forEach(c=>{ if(c.name==='arGround') c.visible=v; });   /* madilim na lupa + grid ng track: itago sa AR para kita ang camera */
+  function arApply(){ arGnd(false); const M=mat().makeTranslation(ARX.pos.x,ARX.pos.y,ARX.pos.z).multiply(mat().makeRotationY(ARX.yaw)).multiply(mat().makeRotationX(-Math.PI/2)).multiply(mat().makeScale(ARX.s,ARX.s,ARX.s)).multiply(mat().makeTranslation(-OV.cx,-OV.cy,0));
     scene.matrix.copy(M); scene.matrixWorldNeedsUpdate=true; shadowK(ARX.s); }
   window.arTick=function(){ const xf=ARX.xf, rs=renderer.xr.getReferenceSpace(), H=$('arHint');
     if(xf&&rs&&!ARX.src&&!ARX.placed&&ARX.noHit){ const vp=xf.getViewerPose(rs); if(vp){ const m=new THREE.Matrix4().fromArray(vp.transform.matrix), p=new THREE.Vector3().setFromMatrixPosition(m), f=new THREE.Vector3(0,0,-1).transformDirection(m); f.y=0; if(f.lengthSq()<1e-4) f.set(0,0,-1); f.normalize();
@@ -1848,7 +1849,7 @@ function fixMp4(u8){
   function arEnd(){ if(!ARX.on) return; ARX.on=false; renderer.setAnimationLoop(null); renderer.xr.enabled=false;
     try{ ARX.src&&ARX.src.cancel(); }catch(e){} ARX.src=null; ARX.xf=null;
     ARX.moved.forEach(([e,p,n])=>p.insertBefore(e,n)); ARX.moved=[]; document.body.classList.remove('ar'); ov.style.display='none';
-    scene.matrixAutoUpdate=true; scene.matrix.identity(); scene.matrixWorldNeedsUpdate=true; scene.visible=true; scene.background=ARX.bg; shadowK(1); camera.matrixAutoUpdate=true; resize();
+    scene.matrixAutoUpdate=true; scene.matrix.identity(); scene.matrixWorldNeedsUpdate=true; scene.visible=true; scene.background=ARX.bg; shadowK(1); arGnd(true); camera.matrixAutoUpdate=true; resize();
     last=performance.now(); requestAnimationFrame(frame); }
   /* --- Camera + gyro (pseudo-AR, walang ARCore): live camera sa likod, ang track ay naka-lock sa direksyon gamit ang motion sensor --- */
   const CAM={on:false,vid:null,stream:null,a:0,b:0,g:0,has:false,init:false,placed:false,h:1.4,ev:null,fov:camera.fov};
@@ -1886,7 +1887,7 @@ function fixMp4(u8){
     if(CAM.stream) CAM.stream.getTracks().forEach(t=>t.stop()); CAM.stream=null; if(CAM.vid) CAM.vid.remove(); CAM.vid=null;
     if(!CAM.on) { ov.style.display='none'; ov.style.pointerEvents=''; return; } CAM.on=false;
     document.body.classList.remove('ar'); document.documentElement.style.background=''; document.body.style.background=''; ov.style.display='none'; ov.style.pointerEvents='';
-    scene.matrixAutoUpdate=true; scene.matrix.identity(); scene.matrixWorldNeedsUpdate=true; scene.visible=true; scene.background=ARX.bg; shadowK(1);
+    scene.matrixAutoUpdate=true; scene.matrix.identity(); scene.matrixWorldNeedsUpdate=true; scene.visible=true; scene.background=ARX.bg; shadowK(1); arGnd(true);
     camera.fov=CAM.fov; camera.updateProjectionMatrix(); resize(); }
   ov.addEventListener('beforexrselect',e=>{ if(e.target!==ov) e.preventDefault(); });
   $('bAR').onclick=arCamStart; $('bARx').onclick=arStart; $('arX').onclick=()=>{ if(CAM.on){ camEnd(); return; } try{ ARX.sess&&ARX.sess.end(); }catch(e){} arEnd(); };
