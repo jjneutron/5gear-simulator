@@ -180,6 +180,7 @@
   body.ar #xgSet,body.ar #xgBtns,body.ar #xgAR,body.ar #xgARx,body.ar #xgCapBox,body.ar #xgMotBox,body.ar #xgReset,body.ar #xgZm,body.ar #xgZp,body.ar #xgMap,body.ar #xgCam{display:none}
   body.ar #xgHud .xgRow{background:transparent;border:0}
   /* AR + Extra Grip: ang AR buttons ay nasa itaas (hindi tumatakip sa controller), at walang Run motor / Battle */
+  body.xg.ar #speedo{display:none}
   body.xg.ar #arBar{bottom:auto;top:calc(150px + env(safe-area-inset-top))} body.xg.ar #arRun,body.xg.ar #arBat{display:none}
   body.xg.ar #arBar button{padding:7px 10px;font-size:14px}
   body.ar #xgInfo{top:calc(54px + env(safe-area-inset-top))}
@@ -1867,7 +1868,7 @@ function fixMp4(u8){
   function arApply(){ arGnd(false); const M=mat().makeTranslation(ARX.pos.x,ARX.pos.y,ARX.pos.z).multiply(mat().makeRotationY(ARX.yaw)).multiply(mat().makeRotationX(-Math.PI/2)).multiply(mat().makeScale(ARX.s,ARX.s,ARX.s)).multiply(mat().makeTranslation(-OV.cx,-OV.cy,0));
     scene.matrix.copy(M); scene.matrixWorldNeedsUpdate=true; shadowK(ARX.s); }
   window.arTick=function(){ const xf=ARX.xf, rs=renderer.xr.getReferenceSpace(), H=$('arHint');
-    if(xf&&rs&&!ARX.src&&!ARX.placed&&ARX.noHit){ const vp=xf.getViewerPose(rs); if(vp){ const m=new THREE.Matrix4().fromArray(vp.transform.matrix), p=new THREE.Vector3().setFromMatrixPosition(m), f=new THREE.Vector3(0,0,-1).transformDirection(m); f.y=0; if(f.lengthSq()<1e-4) f.set(0,0,-1); f.normalize();
+    if(xf&&rs&&!ARX.placed&&((!ARX.src&&ARX.noHit)||(ARX.src&&!ARX.seen&&ARX.t0&&performance.now()-ARX.t0>3000))){ const vp=xf.getViewerPose(rs); if(vp){ const m=new THREE.Matrix4().fromArray(vp.transform.matrix), p=new THREE.Vector3().setFromMatrixPosition(m), f=new THREE.Vector3(0,0,-1).transformDirection(m); f.y=0; if(f.lengthSq()<1e-4) f.set(0,0,-1); f.normalize();
         ARX.pos.set(p.x+f.x*1.3,p.y-1.4,p.z+f.z*1.3); ARX.seen=true; } }      /* walang hit-test: ilagay ~1.3 m sa harap, ~1.4 m sa ibaba ng phone */
     if(xf&&rs&&ARX.src&&!ARX.placed){ const hr=xf.getHitTestResults(ARX.src); if(hr.length){ const p=hr[0].getPose(rs); if(p){ const o=p.transform.position; ARX.pos.set(o.x,o.y,o.z); ARX.seen=true; } } }
     scene.visible=ARX.seen; grid.visible=false; if(ARX.seen) arApply();
@@ -1885,7 +1886,7 @@ function fixMp4(u8){
       for(const cfg of tries){ try{ sess=await navigator.xr.requestSession('immersive-ar',cfg); break; }catch(e){ lastErr=e; log.push(((e&&e.name)||'')+': '+((e&&e.message)||e)); } }
       if(!sess){ const E=new Error(log.join(' | ')+'  [page: '+location.protocol+', secure='+isSecureContext+', tried '+tries.length+' configs]'); throw E; }
       await renderer.xr.setSession(sess);
-      ARX.sess=sess; ARX.on=true; ARX.placed=false; ARX.seen=false; ARX.src=null; ARX.yaw=0; ARX.ext=Math.max(2000,OV.dist/1.35); ARX.s=3/ARX.ext; arLoad();
+      ARX.sess=sess; ARX.on=true; ARX.placed=false; ARX.seen=false; ARX.src=null; ARX.t0=performance.now(); ARX.yaw=0; ARX.ext=Math.max(2000,OV.dist/1.35); ARX.s=3/ARX.ext; arLoad();
       ARX.bg=scene.background; scene.background=null; scene.matrixAutoUpdate=false; scene.visible=false; camera.near=.02; camera.far=60; camera.updateProjectionMatrix();
       document.body.classList.add('ar'); ARX.moved=MOVE.map($).filter(Boolean).map(e=>[e,e.parentNode,e.nextSibling]); ARX.moved.forEach(([e])=>ov.appendChild(e));
       ARX.noHit=true;
