@@ -159,7 +159,7 @@
   #xgHud{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;pointer-events:none;text-align:center}
   #xgHud .xgRow{display:inline-flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;pointer-events:auto;background:rgba(8,16,26,.7);border:1px solid #243a50;border-radius:10px;padding:5px 8px;font:600 12px system-ui,sans-serif;color:#cfe3f6}
   #xgHud button{padding:6px 9px;font-size:14px;min-width:34px}
-  #xgMap{display:none!important}
+  #xgMap,#xgAR{display:none!important}      /* AR+ lang (ARCore): ang gyro-AR ay gumagalaw ang track */
   #xgHud #xgSet{display:none;margin-bottom:6px;max-width:min(560px,96vw);max-height:52vh;overflow-y:auto;text-align:left} #xgHud #xgSet.open{display:inline-flex}
   #xgTune{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;width:100%;pointer-events:auto}
   #xgTune label{display:block;font:600 11px system-ui,sans-serif;color:#9fb4c8;line-height:1.1}
@@ -179,6 +179,9 @@
   body.mob .xgPed{font-size:12px} body.mob #xgGas,body.mob #xgBrk{width:66px;height:92px} body.mob #xgGas{right:10px} body.mob #xgBrk{right:84px}
   body.ar #xgSet,body.ar #xgBtns,body.ar #xgAR,body.ar #xgARx,body.ar #xgCapBox,body.ar #xgMotBox,body.ar #xgReset,body.ar #xgZm,body.ar #xgZp,body.ar #xgMap,body.ar #xgCam{display:none}
   body.ar #xgHud .xgRow{background:transparent;border:0}
+  /* AR + Extra Grip: ang AR buttons ay nasa itaas (hindi tumatakip sa controller), at walang Run motor / Battle */
+  body.xg.ar #arBar{bottom:auto;top:calc(150px + env(safe-area-inset-top))} body.xg.ar #arRun,body.xg.ar #arBat{display:none}
+  body.xg.ar #arBar button{padding:7px 10px;font-size:14px}
   body.ar #xgInfo{top:calc(54px + env(safe-area-inset-top))}
   body.ar #xgMsg{top:calc(84px + env(safe-area-inset-top))}
 </style>
@@ -205,7 +208,7 @@
 <div id="tabs"><button class="active" data-car="1">5 Gear</button><button data-car="2">2WD Carbon</button><button id="tabXG">🎮 Extra Grip</button><button id="tabTrk">🛣 Track<span class="lg"> builder</span></button><button id="tabRw" class="hideui">🧲 Rewind</button></div>
 <div id="xgInfo"></div><div id="xgMsg"></div>
 <div id="xgPad"><div id="xgL" class="xgPed">◀</div><div id="xgR" class="xgPed">▶</div><div id="xgBrk" class="xgPed">BRK<br>REV<b>▼</b></div><div id="xgGas" class="xgPed">GAS<b>▲</b></div></div>
-<div id="xgHud"><div id="xgSet" class="xgRow"><span id="xgPadInfo"></span><span id="xgMotBox">motor <select id="xgMot"></select></span><span id="xgCapBox">top speed <input id="xgCap" type="range" min="5" max="40" step="1" value="15"> <b id="xgCapV">15 km/h</b></span><div id="xgTune"></div><button id="xgTuneReset">↺ stock tuning</button></div><div id="xgBtns" class="xgRow"><button id="xgAR" title="AR on your floor, real size">📱 AR</button><button id="xgARx" title="real ARCore / WebXR">AR+</button><button id="xgZm" title="zoom out">🔍−</button><button id="xgZp" title="zoom in">🔍+</button><button id="xgCam" title="camera view (C)">📷</button><button id="xgMap" title="whole track / follow car (M)">🗺</button><button id="xgReset" title="reset (R)">↺</button><button id="xgGear" title="motor · top speed">⚙</button></div></div>
+<div id="xgHud"><div id="xgSet" class="xgRow"><span id="xgPadInfo"></span><span id="xgMotBox">motor <select id="xgMot"></select></span><span id="xgCapBox">top speed <input id="xgCap" type="range" min="5" max="40" step="1" value="15"> <b id="xgCapV">15 km/h</b></span><div id="xgTune"></div><button id="xgTuneReset">↺ stock tuning</button></div><div id="xgBtns" class="xgRow"><button id="xgAR" title="AR on your floor, real size">📱 AR</button><button id="xgARx" title="AR+ (ARCore): ang track ay nakalock sa sahig, hindi gumagalaw">📱 AR+</button><button id="xgZm" title="zoom out">🔍−</button><button id="xgZp" title="zoom in">🔍+</button><button id="xgCam" title="camera view (C)">📷</button><button id="xgMap" title="whole track / follow car (M)">🗺</button><button id="xgReset" title="reset (R)">↺</button><button id="xgGear" title="motor · top speed">⚙</button></div></div>
 <div id="hint">drag = rotate · scroll = zoom</div>
 <div id="topbar"></div>
 <div id="ui">
@@ -1983,7 +1986,7 @@ function fixMp4(u8){
     const strip=(o0,o1,z,m)=>{ const pos=[], st=XG.ST, P=(q,o)=>[q.x-Math.sin(q.th)*o, q.y+Math.cos(q.th)*o, z];
       for(let i=0;i<st.length-1;i++){ const a=st[i], b=st[i+1], A0=P(a,o0), A1=P(a,o1), B0=P(b,o0), B1=P(b,o1); pos.push(...A0,...A1,...B0,...A1,...B1,...B0); }
       const ge=new THREE.BufferGeometry(); ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); ge.computeVertexNormals(); return new THREE.Mesh(ge,m); };
-    const lane=strip(-HALFW,HALFW,.6,new THREE.MeshLambertMaterial({color:0x2c3340,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})); g.add(lane);
+    const lane=strip(-HALFW,HALFW,.6,new THREE.MeshLambertMaterial({color:0x2c3340,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})); g.add(lane); XG.lane=lane; XG.laneN=lane.material; XG.laneAR=new THREE.MeshBasicMaterial({color:0x3b4453,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
     { const pos=[], st=XG.ST, P=(q,o,z)=>[q.x-Math.sin(q.th)*o, q.y+Math.cos(q.th)*o, z];                                  // pink na kurbada sa labas ng bawat liko (tulad ng Micro Grip)
       for(let i=0;i<st.length-1;i++){ const a=st[i], b=st[i+1]; if(a.k===0) continue; const o=a.k>0?-HALFW:HALFW, w=a.k>0?-16:16, A0=P(a,o,2),A1=P(a,o+w,2),B0=P(b,o,2),B1=P(b,o+w,2); pos.push(...A0,...A1,...B0,...A1,...B1,...B0); }
       const ge=new THREE.BufferGeometry(); ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.add(new THREE.Mesh(ge,new THREE.MeshBasicMaterial({color:0xf0557f,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5}))); }
@@ -2053,14 +2056,14 @@ function fixMp4(u8){
   function hudUpd(){ const ar=document.body.classList.contains('ar'), rb=$('xgReady'), m=$('xgMsg');
     rb.style.display=(XG.on&&ar)?'':'none'; rb.textContent=XG.ready?'🔒 Re-place track':'✅ Track placed · drive';
     m.textContent=!XG.on?'':!XG.ready?'Step 1: put the Mini-Z track (200% = 12 m × 8 m) on your floor — aim at the floor, move/turn it with the buttons, then tap ✅ Track placed.':
-      ar?'':(XG.gpName?'🎮 controller connected · ':'')+'◀ ▶ steer · GAS · BRK/REV · keys (same as Micro Grip): ↑ gas · ↓ reverse · ←→ steer · Space brake · R reset · Esc exit · gamepad: stick + RT / LT. Tap 📱 AR to put the track on your floor at real size.';
+      ar?'':(XG.gpName?'🎮 controller connected · ':'')+'◀ ▶ steer · GAS · BRK/REV · keys (same as Micro Grip): ↑ gas · ↓ reverse · ←→ steer · Space brake · R reset · Esc exit · gamepad: stick + RT / LT. Tap 📱 AR+ to lock the track on your floor.';
     $('xgPadInfo').textContent=XG.gpName?'🎮 '+XG.gpName.replace(/\(.*$/,'').slice(0,28):'🎮 press a button on your controller'; }
 
   /* ---- physics, isang frame ---- */
   function step(dt){
     const ar=document.body.classList.contains('ar');
     if(ar!==XG.wasAR){ XG.wasAR=ar; if(ar){ XG.ready=false; ARX.s=.001; ARX.yaw=0; XG.v=0; } else XG.ready=true; hudUpd(); }          // pagpasok sa AR: laging 1:1 ang laki, kailangan munang i-place
-    XG.ground.visible=!ar; if(XG.mat) XG.mat.visible=!ar;      // sa AR: walang foam mat sa labas ng lane, kita ang totoong sahig
+    XG.ground.visible=!ar; if(XG.mat) XG.mat.visible=!ar; if(XG.lane) XG.lane.material=ar?XG.laneAR:XG.laneN;      // sa AR: walang foam mat sa labas ng lane, kita ang totoong sahig
     let st=0, gs=0, br=0, rv=0, an=false;                                                       // inputs
     const k=XG.keys; st=((k.l||XG.tch.l)?1:0)-((k.r||XG.tch.r)?1:0); gs=k.g?1:0; br=k.b?1:0; rv=k.d?1:0;
     gs=Math.max(gs,XG.tch.gas);  rv=Math.max(rv,XG.tch.rev);
