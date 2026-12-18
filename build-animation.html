@@ -1869,12 +1869,12 @@ function fixMp4(u8){
     scene.matrix.copy(M); scene.matrixWorldNeedsUpdate=true; shadowK(ARX.s); }
   window.arTick=function(){ const xf=ARX.xf, rs=renderer.xr.getReferenceSpace(), H=$('arHint');
     if(xf&&rs&&!ARX.placed&&((!ARX.src&&ARX.noHit)||(ARX.src&&!ARX.seen&&ARX.t0&&performance.now()-ARX.t0>3000))){ const vp=xf.getViewerPose(rs); if(vp){ const m=new THREE.Matrix4().fromArray(vp.transform.matrix), p=new THREE.Vector3().setFromMatrixPosition(m), f=new THREE.Vector3(0,0,-1).transformDirection(m); f.y=0; if(f.lengthSq()<1e-4) f.set(0,0,-1); f.normalize();
-        ARX.pos.set(p.x+f.x*1.3,p.y-1.4,p.z+f.z*1.3); ARX.seen=true; } }      /* walang hit-test: ilagay ~1.3 m sa harap, ~1.4 m sa ibaba ng phone */
+        ARX.pos.set(p.x+f.x*1.3,p.y-1.4,p.z+f.z*1.3); ARX.seen=true; ARX.noPose=false; } else { ARX.pos.set(0,-1.4,-1.3); ARX.seen=true; ARX.noPose=true; } }      /* walang hit-test: ilagay ~1.3 m sa harap, ~1.4 m sa ibaba ng phone */
     if(xf&&rs&&ARX.src&&!ARX.placed){ const hr=xf.getHitTestResults(ARX.src); if(hr.length){ const p=hr[0].getPose(rs); if(p){ const o=p.transform.position; ARX.pos.set(o.x,o.y,o.z); ARX.seen=true; } } }
     scene.visible=ARX.seen; grid.visible=false; if(ARX.seen) arApply();
     $('arRun').textContent=$('run').textContent; $('arBat').textContent=$('battle').textContent;
     $('arRe').textContent=ARX.placed?'📍 Move':'📍 Place here';
-    H.textContent=!ARX.seen?'Move the phone slowly to find the floor…':ARX.noHit&&!ARX.placed?'No floor detection on this device: track is placed in front of you. Tap to lock it, then adjust with the buttons':!ARX.placed?'Tap the screen to place the track here':'Track ≈ '+(ARX.ext*ARX.s).toFixed(1)+' m wide'+one()+''; };
+    H.textContent=ARX.noPose&&!ARX.placed?'The phone is not sending camera tracking yet. Chrome ⋮ → Site settings: Camera + Augmented reality = Allowed, and update Google Play Services for AR. Tap the screen to lock the track here.':!ARX.seen?'Move the phone slowly to find the floor…':ARX.noHit&&!ARX.placed?'No floor detection on this device: track is placed in front of you. Tap to lock it, then adjust with the buttons':!ARX.placed?'Tap the screen to place the track here':'Track ≈ '+(ARX.ext*ARX.s).toFixed(1)+' m wide'+one()+''; };
   async function arStart(){ if(ARX.on) return;
     if(!navigator.xr||!(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false))){ alert('AR needs Chrome on an ARCore Android phone, and the page must be opened over HTTPS (not from a file or Telegram). Host the HTML (e.g. GitHub Pages) and open that link.'); return; }
     try{
@@ -1886,7 +1886,7 @@ function fixMp4(u8){
       for(const cfg of tries){ try{ sess=await navigator.xr.requestSession('immersive-ar',cfg); break; }catch(e){ lastErr=e; log.push(((e&&e.name)||'')+': '+((e&&e.message)||e)); } }
       if(!sess){ const E=new Error(log.join(' | ')+'  [page: '+location.protocol+', secure='+isSecureContext+', tried '+tries.length+' configs]'); throw E; }
       await renderer.xr.setSession(sess);
-      ARX.sess=sess; ARX.on=true; ARX.placed=false; ARX.seen=false; ARX.src=null; ARX.t0=performance.now(); ARX.yaw=0; ARX.ext=Math.max(2000,OV.dist/1.35); ARX.s=3/ARX.ext; arLoad();
+      ARX.sess=sess; ARX.on=true; ARX.placed=false; ARX.seen=false; ARX.src=null; ARX.t0=performance.now(); ARX.noPose=false; ARX.yaw=0; ARX.ext=Math.max(2000,OV.dist/1.35); ARX.s=3/ARX.ext; arLoad();
       ARX.bg=scene.background; scene.background=null; scene.matrixAutoUpdate=false; scene.visible=false; camera.near=.02; camera.far=60; camera.updateProjectionMatrix();
       document.body.classList.add('ar'); ARX.moved=MOVE.map($).filter(Boolean).map(e=>[e,e.parentNode,e.nextSibling]); ARX.moved.forEach(([e])=>ov.appendChild(e));
       ARX.noHit=true;
@@ -1897,7 +1897,7 @@ function fixMp4(u8){
     }catch(err){ ov.style.display='none'; renderer.xr.enabled=false; ARX.on=false; alert('Could not start AR: '+(err&&err.message||err)); } }
   function arEnd(){ if(!ARX.on) return; ARX.on=false; renderer.setAnimationLoop(null); renderer.xr.enabled=false;
     try{ ARX.src&&ARX.src.cancel(); }catch(e){} ARX.src=null; ARX.xf=null;
-    ARX.moved.forEach(([e,p,n])=>p.insertBefore(e,n)); ARX.moved=[]; document.body.classList.remove('ar'); ov.style.display='none';
+    [...ARX.moved].reverse().forEach(([e,p,n])=>{ try{ p.insertBefore(e,(n&&n.parentNode===p)?n:null); }catch(_){ p.appendChild(e); } }); ARX.moved=[];      /* baligtad ang ayos ng pagbalik: magkakatabi ang mga elemento kaya dati nagka-error at hindi bumabalik sa normal */ document.body.classList.remove('ar'); ov.style.display='none';
     scene.matrixAutoUpdate=true; scene.matrix.identity(); scene.matrixWorldNeedsUpdate=true; scene.visible=true; scene.background=ARX.bg; shadowK(1); arGnd(true); camera.matrixAutoUpdate=true; resize();
     last=performance.now(); requestAnimationFrame(frame); }
   /* --- Camera + gyro (pseudo-AR, walang ARCore): live camera sa likod, ang track ay naka-lock sa direksyon gamit ang motion sensor --- */
