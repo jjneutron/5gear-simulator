@@ -212,7 +212,7 @@
 <div id="xgInfo"></div><div id="xgMsg"></div>
 <div id="xgPad"><div id="xgL" class="xgPed">◀</div><div id="xgR" class="xgPed">▶</div><div id="xgBrk" class="xgPed">BRK<br>REV<b>▼</b></div><div id="xgGas" class="xgPed">GAS<b>▲</b></div></div>
 <div id="xgHud"><div id="xgSet" class="xgRow"><span id="xgPadInfo"></span><span id="xgMotBox">motor <select id="xgMot"></select></span><span id="xgCapBox">top speed <input id="xgCap" type="range" min="5" max="40" step="1" value="10"> <b id="xgCapV">10 km/h</b></span><label style="font:600 12px system-ui;color:#cfe3f6;pointer-events:auto"><input id="xgRot" type="checkbox"> auto-rotate camera</label><div id="xgRC"><label class="xgRCh"><input id="rcOn" type="checkbox"> RC transmitter (DDF350 + FS-SM100)</label><div id="rcAxes">no controller detected — plug it in (USB OTG) and move a stick</div>
-  <div id="rcRow">steer axis <select id="rcSt"></select><label><input id="rcSi" type="checkbox"> invert</label> throttle axis <select id="rcTh"></select><label><input id="rcTi" type="checkbox"> invert</label> <select id="rcMode"><option value="c">neutral at center (fwd / brake-rev)</option><option value="o">one way (rest → full)</option></select> <button id="rcCal">set neutral</button></div></div><div id="xgTune"></div><button id="xgTuneReset">↺ stock tuning</button></div><div id="xgBtns" class="xgRow"><span id="xgVer" style="font-size:10px;opacity:.7">v1.9</span><button id="xgAR" title="gyro AR (walang ARCore): gumagana kahit hindi sinusuportahan ang AR+">📱 AR</button><button id="xgARx" title="AR+ (ARCore): ang track ay nakalock sa sahig, hindi gumagalaw">📱 AR+</button><button id="xgZm" title="zoom out">🔍−</button><button id="xgZp" title="zoom in">🔍+</button><button id="xgCam" title="camera view (C)">📷</button><button id="xgMap" title="whole track / follow car (M)">🗺</button><button id="xgReset" title="reset (R)">↺</button><button id="xgGear" title="motor · top speed">⚙</button></div></div>
+  <div id="rcRow">steer axis <select id="rcSt"></select><label><input id="rcSi" type="checkbox"> invert</label> throttle axis <select id="rcTh"></select><label><input id="rcTi" type="checkbox"> invert</label> <select id="rcMode"><option value="c">neutral at center (fwd / brake-rev)</option><option value="o">one way (rest → full)</option></select> <button id="rcCal">set neutral</button></div></div><div id="xgTune"></div><button id="xgTuneReset">↺ stock tuning</button></div><div id="xgBtns" class="xgRow"><span id="xgVer" style="font-size:10px;opacity:.7">v2.0</span><button id="xgAR" title="gyro AR (walang ARCore): gumagana kahit hindi sinusuportahan ang AR+">📱 AR</button><button id="xgARx" title="AR+ (ARCore): ang track ay nakalock sa sahig, hindi gumagalaw">📱 AR+</button><button id="xgZm" title="zoom out">🔍−</button><button id="xgZp" title="zoom in">🔍+</button><button id="xgCam" title="camera view (C)">📷</button><button id="xgMap" title="whole track / follow car (M)">🗺</button><button id="xgReset" title="reset (R)">↺</button><button id="xgFs" title="full screen">⛶</button><button id="xgGear" title="motor · top speed">⚙</button></div></div>
 <div id="hint">drag = rotate · scroll = zoom</div>
 <div id="topbar"></div>
 <div id="ui">
@@ -2006,11 +2006,21 @@ function fixMp4(u8){
     [[[0,0],[12,0]],[[12,0],[12,8]],[[12,8],[0,8]],[[0,8],[0,0]]].forEach(([a,b])=>rail(a,b,0xc9ced6,30));                      // gilid ng mat
     g.visible=false; return g; }
 
+  XG.pan={x:0,y:0};
+  function panBy(dx,dy){ if(XG.follow===2) return; const k=2*dist*Math.tan(camera.fov*Math.PI/360)/innerHeight, sn=Math.sin(az), cs=Math.cos(az), se=Math.max(.3,Math.sin(el)); XG.pan.x+=-dx*k*cs+dy*k/se*(-sn); XG.pan.y+=-dx*k*sn+dy*k/se*cs; }
+  { const pp=new Map(); let lastMid=null;
+    cv.addEventListener('pointerdown',e=>{ pp.set(e.pointerId,[e.clientX,e.clientY]); lastMid=null; },true);
+    cv.addEventListener('pointermove',e=>{ if(!XG.on||!pp.has(e.pointerId)) return; const prev=pp.get(e.pointerId); pp.set(e.pointerId,[e.clientX,e.clientY]); let dx=0,dy=0;
+      if(pp.size>=2){ const p=[...pp.values()], mid=[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2]; if(lastMid){ dx=mid[0]-lastMid[0]; dy=mid[1]-lastMid[1]; } lastMid=mid; }
+      else if(e.shiftKey||(e.buttons&2)){ dx=e.clientX-prev[0]; dy=e.clientY-prev[1]; e.stopImmediatePropagation(); }
+      else { lastMid=null; return; }
+      panBy(dx,dy); },true);
+    const up=e=>{ pp.delete(e.pointerId); lastMid=null; }; cv.addEventListener('pointerup',up,true); cv.addEventListener('pointercancel',up,true); cv.addEventListener('contextmenu',e=>{ if(XG.on) e.preventDefault(); }); }
   const zoomBy=f=>{ distGoal=null; dist=clamp(dist*f,150*XG.sc,22000*XG.sc); };
   function applyScale(sc){ XG.sc=sc; if(XG.grp) XG.grp.scale.setScalar(sc); if(XG.on){ carGroup.scale.setScalar(CAR_SCALE*sc); OV.cx=CX*sc; OV.cy=CY*sc; OV.dist=8100*sc; for(const r of [RIG1,RIG2]){ const c=r.light.shadow.camera, k=sc; c.left=-SH_R*k; c.right=SH_R*k; c.top=SH_R*k; c.bottom=-SH_R*k; c.near=10*k; c.far=1600*k; c.updateProjectionMatrix(); } setCamView(XG.cv||0); } }
   function toggleMap(){ XG.map=!XG.map; distGoal=null; if(XG.map){ XG.chaseD=dist; az=0; el=1.1; dist=Math.max(7000,innerWidth<innerHeight?11000:8200)*XG.sc; } else { dist=XG.chaseD||850; } $('xgMap').textContent=XG.map?'🚗':'🗺'; }
   const CAMS=[['📷 Static',0,.9,7600,10500],['📷 Top',0,1.5,7000,9500],['📷 Follow car',1,.85,850,1150],['📷 Chase (rotates)',2,.45,850,1150]];      // [name, 0=stayput / 1=follows position / 2=rotates with car, elevation, dist landscape, dist portrait]
-  function setCamView(n){ XG.cv=n%CAMS.length; const c=CAMS[XG.cv], big=innerWidth<innerHeight; XG.map=false; XG.follow=c[1]; $('xgMap').textContent='🗺'; if(c[1]===2){ azRel=-Math.PI/2; elZ=c[2]; } else { az=0; el=c[2]; } distGoal=null; dist=(big?c[4]:c[3])*XG.sc; $('xgCam').textContent='📷'; $('xgCam').title='camera: '+c[0].replace('📷 ','')+' (C)'; }
+  function setCamView(n){ XG.pan.x=XG.pan.y=0; XG.cv=n%CAMS.length; const c=CAMS[XG.cv], big=innerWidth<innerHeight; XG.map=false; XG.follow=c[1]; $('xgMap').textContent='🗺'; if(c[1]===2){ azRel=-Math.PI/2; elZ=c[2]; } else { az=0; el=c[2]; } distGoal=null; dist=(big?c[4]:c[3])*XG.sc; $('xgCam').textContent='📷'; $('xgCam').title='camera: '+c[0].replace('📷 ','')+' (C)'; }
   /* ---- reset / enter / exit ---- */
   function resetCar(){ XG.map=false; $('xgMap').textContent='🗺'; XG.cv=0; $('xgCam').textContent='📷'; const q=pose(XG.TOT-300); XG.x=q.x; XG.y=q.y; XG.th=q.th; XG.v=0; XG.steer=0; XG.gas=0; XG.brake=0; XG.s=XG.sPrev=XG.TOT-300; XG.half=false; XG.started=false; XG.laps=0;
     lapT=0; lastLap=0; bestLap=0; LAPS.length=0; lapCount=0; carVms=0; motorLevel=0; rpmFrac=0; running=false; updRun(); $('run').textContent='🏁 Run motor';
@@ -2043,9 +2053,9 @@ function fixMp4(u8){
   const mot=$('xgMot'), mpre=$('mpre'); [...mpre.options].forEach(o=>{ const x=document.createElement('option'); x.value=o.value; x.textContent=o.textContent; mot.appendChild(x); });
   mot.onchange=()=>{ mpre.value=mot.value; mpre.dispatchEvent(new Event('change',{bubbles:true})); mot.blur(); };
   /* ---- tuning (kapareho ng Micro Grip, pero slider lahat) ---- */
-  const TUNE=[['fg','Front tire grip',-5,5,1,-1,v=>(v>0?'+':'')+v],['rg','Rear tire grip',-5,5,1,0,v=>(v>0?'+':'')+v],['spr','Spring stiffness',-5,5,1,0,v=>(v>0?'+':'')+v],
-    ['toe','Toe  (out ↔ in)',-2,2,1,0,v=>(v>0?'+':'')+v+'°'],['diff','Rear diff  (loose ↔ tight)',0,100,5,50,v=>v+'%'],['cam','Neg. camber',0,3,.5,0,v=>'-'+v+'°'],
-    ['dr','Steering rate',40,100,5,50,v=>v+'%'],['expo','Steering expo',0,50,5,0,v=>'-'+v+'%']];
+  const TUNE=[['fg','Front tire grip',-5,5,1,0,v=>(v>0?'+':'')+v],['rg','Rear tire grip',-5,5,1,0,v=>(v>0?'+':'')+v],['spr','Spring stiffness',-5,5,1,0,v=>(v>0?'+':'')+v],
+    ['toe','Toe  (out ↔ in)',-2,2,1,-1,v=>(v>0?'+':'')+v+'°'],['diff','Rear diff  (loose ↔ tight)',0,100,5,50,v=>v+'%'],['cam','Neg. camber',0,3,.5,0,v=>'-'+v+'°'],
+    ['dr','Steering rate',40,100,5,50,v=>v+'%'],['expo','Steering expo',0,50,5,25,v=>'-'+v+'%']];
   XG.tune={}; TUNE.forEach(t=>XG.tune[t[0]]=t[5]);
   try{ Object.assign(XG.tune,JSON.parse(localStorage.getItem('xg_tune')||'{}')); }catch(e){}
   { const box=$('xgTune'); TUNE.forEach(([k,lab,mn,mx,st,df,fmt])=>{ const l=document.createElement('label'), v=XG.tune[k];
@@ -2062,6 +2072,7 @@ function fixMp4(u8){
     $('rcOn').onchange=e=>{ P.on=e.target.checked; sv(); }; $('rcSt').onchange=e=>{ P.st=+e.target.value; sv(); e.target.blur(); }; $('rcTh').onchange=e=>{ P.th=+e.target.value; sv(); e.target.blur(); };
     $('rcSi').onchange=e=>{ P.si=e.target.checked; sv(); }; $('rcTi').onchange=e=>{ P.ti=e.target.checked; sv(); }; $('rcMode').onchange=e=>{ P.mode=e.target.value; sv(); e.target.blur(); };
     $('rcCal').onclick=()=>{ const pads=navigator.getGamepads?navigator.getGamepads():[]; for(const p of pads) if(p&&p.connected){ P.ctr=p.axes[P.th]||0; sv(); $('rcCal').textContent='neutral = '+P.ctr.toFixed(2); break; } }; }
+  $('xgFs').onclick=()=>{ try{ if(!document.fullscreenElement) (document.documentElement.requestFullscreen({navigationUI:'hide'})||Promise.resolve()).catch(()=>{}); else document.exitFullscreen(); }catch(e){} };
   const cap=$('xgCap'); cap.oninput=()=>{ XG.cap=+cap.value; $('xgCapV').textContent=XG.cap+' km/h'; }; cap.onchange=()=>cap.blur();
   $('xgReset').onclick=resetCar; $('xgZp').onclick=()=>zoomBy(1/1.3); $('xgZm').onclick=()=>zoomBy(1.3); $('xgMap').onclick=toggleMap; $('xgGear').onclick=()=>$('xgSet').classList.toggle('open'); $('xgCam').onclick=()=>setCamView((XG.cv||0)+1); $('xgAR').onclick=()=>$('bAR').click();
   $('xgARx').onclick=()=>{ if(window.arCamOn&&window.arCamOn()) $('arX').click();      // isara muna ang camera ng gyro-AR: kapag hawak pa nito ang camera, walang makukuha ang ARCore (itim at walang tracking)
@@ -2119,10 +2130,10 @@ function fixMp4(u8){
     carGroup.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(T.clone().negate(),L.clone().negate(),U));
     const SC=XG.sc, wx=XG.x*SC, wy=XG.y*SC; carGroup.position.set(wx,wy,0);
     if(SHADOW_ON){ RIG1.light.target.position.set(wx,wy,0); RIG1.light.position.set(wx+260*SC,wy-160*SC,720*SC); RIG1.catcher.position.set(wx,wy,.3); RIG1.catcher.scale.setScalar(SC); }
-    FIXCAM=false; if(XG.map||!XG.follow){ camF=0; target.set(CX*SC,CY*SC,0); } else { camF=XG.follow===2?1:0; heading=angLerp(heading,XG.th,1-Math.exp(-dt*5)); target.set(wx,wy,18*SC); }
+    FIXCAM=false; if(XG.map||!XG.follow){ camF=0; target.set(CX*SC+XG.pan.x,CY*SC+XG.pan.y,0); } else { camF=XG.follow===2?1:0; heading=angLerp(heading,XG.th,1-Math.exp(-dt*5)); target.set(wx+XG.pan.x,wy+XG.pan.y,18*SC); }
     XG.info=(Math.abs(XG.v)*3.6).toFixed(0)+' km/h';
   }
-  const XG_BUILD='v1.9';      // palitan ito sa bawat update para makita sa GitHub kung nag-update
+  const XG_BUILD='v2.0';      // palitan ito sa bawat update para makita sa GitHub kung nag-update
   function step(dt){ try{ stepInner(dt); XG.err=''; }catch(e){ XG.err=(e&&e.message)||String(e); console.error(e); }
     const I=$('xgInfo'); if(I){ const ar=document.body.classList.contains('ar'); I.textContent=(XG.info||'')+' · '+XG_BUILD+(XG.err?' · ERR: '+XG.err:'')+(ar?' · AR seen='+ARX.seen+' hit='+!!ARX.src+' placed='+ARX.placed+' tracking='+!ARX.noPose:''); } }
   XG.step=step; setInterval(()=>{ if(XG.on) hudUpd(); },400);
