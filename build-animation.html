@@ -183,6 +183,7 @@
   body.xg.ar #speedo{display:none}
   body.xg.ar #arBar{bottom:auto;top:calc(150px + env(safe-area-inset-top))} body.xg.ar #arRun,body.xg.ar #arBat{display:none}
   body.xg.ar #arBar button{padding:7px 10px;font-size:14px}
+  body.xg.ar #xgInfo{white-space:normal;max-width:94vw;text-align:center}
   body.ar #xgInfo{top:calc(54px + env(safe-area-inset-top))}
   body.ar #xgMsg{top:calc(84px + env(safe-area-inset-top))}
 </style>
@@ -209,7 +210,7 @@
 <div id="tabs"><button class="active" data-car="1">5 Gear</button><button data-car="2">2WD Carbon</button><button id="tabXG">🎮 Extra Grip</button><button id="tabTrk">🛣 Track<span class="lg"> builder</span></button><button id="tabRw" class="hideui">🧲 Rewind</button></div>
 <div id="xgInfo"></div><div id="xgMsg"></div>
 <div id="xgPad"><div id="xgL" class="xgPed">◀</div><div id="xgR" class="xgPed">▶</div><div id="xgBrk" class="xgPed">BRK<br>REV<b>▼</b></div><div id="xgGas" class="xgPed">GAS<b>▲</b></div></div>
-<div id="xgHud"><div id="xgSet" class="xgRow"><span id="xgPadInfo"></span><span id="xgMotBox">motor <select id="xgMot"></select></span><span id="xgCapBox">top speed <input id="xgCap" type="range" min="5" max="40" step="1" value="15"> <b id="xgCapV">15 km/h</b></span><div id="xgTune"></div><button id="xgTuneReset">↺ stock tuning</button></div><div id="xgBtns" class="xgRow"><button id="xgAR" title="AR on your floor, real size">📱 AR</button><button id="xgARx" title="AR+ (ARCore): ang track ay nakalock sa sahig, hindi gumagalaw">📱 AR+</button><button id="xgZm" title="zoom out">🔍−</button><button id="xgZp" title="zoom in">🔍+</button><button id="xgCam" title="camera view (C)">📷</button><button id="xgMap" title="whole track / follow car (M)">🗺</button><button id="xgReset" title="reset (R)">↺</button><button id="xgGear" title="motor · top speed">⚙</button></div></div>
+<div id="xgHud"><div id="xgSet" class="xgRow"><span id="xgPadInfo"></span><span id="xgMotBox">motor <select id="xgMot"></select></span><span id="xgCapBox">top speed <input id="xgCap" type="range" min="5" max="40" step="1" value="15"> <b id="xgCapV">15 km/h</b></span><div id="xgTune"></div><button id="xgTuneReset">↺ stock tuning</button></div><div id="xgBtns" class="xgRow"><span id="xgVer" style="font-size:10px;opacity:.7">v1.0</span><button id="xgAR" title="AR on your floor, real size">📱 AR</button><button id="xgARx" title="AR+ (ARCore): ang track ay nakalock sa sahig, hindi gumagalaw">📱 AR+</button><button id="xgZm" title="zoom out">🔍−</button><button id="xgZp" title="zoom in">🔍+</button><button id="xgCam" title="camera view (C)">📷</button><button id="xgMap" title="whole track / follow car (M)">🗺</button><button id="xgReset" title="reset (R)">↺</button><button id="xgGear" title="motor · top speed">⚙</button></div></div>
 <div id="hint">drag = rotate · scroll = zoom</div>
 <div id="topbar"></div>
 <div id="ui">
@@ -2061,7 +2062,7 @@ function fixMp4(u8){
     $('xgPadInfo').textContent=XG.gpName?'🎮 '+XG.gpName.replace(/\(.*$/,'').slice(0,28):'🎮 press a button on your controller'; }
 
   /* ---- physics, isang frame ---- */
-  function step(dt){
+  function stepInner(dt){
     const ar=document.body.classList.contains('ar');
     if(ar!==XG.wasAR){ XG.wasAR=ar; if(ar){ XG.ready=false; ARX.s=.001; ARX.yaw=0; XG.v=0; } else XG.ready=true; hudUpd(); }          // pagpasok sa AR: laging 1:1 ang laki, kailangan munang i-place
     XG.ground.visible=!ar; if(XG.mat) XG.mat.visible=!ar; if(XG.lane) XG.lane.material=ar?XG.laneAR:XG.laneN;      // sa AR: walang foam mat sa labas ng lane, kita ang totoong sahig
@@ -2106,6 +2107,9 @@ function fixMp4(u8){
     FIXCAM=false; if(XG.map||!XG.follow){ camF=0; target.set(CX*SC,CY*SC,0); } else { camF=XG.follow===2?1:0; heading=angLerp(heading,XG.th,1-Math.exp(-dt*5)); target.set(wx,wy,18*SC); }
     $('xgInfo').textContent=(Math.abs(XG.v)*3.6).toFixed(0)+' km/h  ·  lap '+(XG.laps+1)+(lastLap?'  ·  last '+lastLap.toFixed(2)+'  ·  best '+bestLap.toFixed(2):'')+'  ·  '+(XG.started?lapT.toFixed(2)+' s':'—');
   }
+  const XG_BUILD='v1.0';      // palitan ito sa bawat update para makita sa GitHub kung nag-update
+  function step(dt){ try{ stepInner(dt); XG.err=''; }catch(e){ XG.err=(e&&e.message)||String(e); console.error(e); }
+    const I=$('xgInfo'); if(I){ const ar=document.body.classList.contains('ar'); I.textContent+=' · '+XG_BUILD+(XG.err?' · ERR: '+XG.err:'')+(ar?' · AR seen='+ARX.seen+' hit='+!!ARX.src+' placed='+ARX.placed+' tracking='+!ARX.noPose:''); } }
   XG.step=step; setInterval(()=>{ if(XG.on) hudUpd(); },400);
 }
 
